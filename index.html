@@ -1,10 +1,17 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Drum Reactor for Biochar Production – 3D Presentation</title>
-<link rel="stylesheet" href="css/style.css"></head>
-<body><div id="app"><div id="scenes"></div><div id="cap" aria-live="polite"></div>
+<meta name="description" content="Narrated 3D presentation of a 200 L drum reactor that turns oil palm fronds into biochar and wood vinegar. UTHM final year project.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='8' y='9' width='16' height='20' rx='2' fill='%23f2a23a'/%3E%3Crect x='14' y='2' width='4' height='7' fill='%237fd1a6'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<style>/* small screens */
+#rot{display:none;position:fixed;left:0;right:0;top:calc(50% - 28.125vw - 3.2em);text-align:center;color:#f2b457;font-size:15px}
+@media (orientation:portrait) and (max-width:700px){#rot{display:block}#big{font-size:16px}#app{overflow:visible}#ctl{bottom:auto;top:calc(100% + 12px);gap:6px}#ctl button{font-size:14px;padding:8px 9px;border-radius:6px}#tl{height:10px}#tm{font-size:11px;min-width:0}}
+@media (orientation:landscape) and (max-height:500px){#ctl button{font-size:12px;padding:5px 8px}#tm{font-size:11px}}
+</style></head>
+<body><p id="rot">Rotate your phone sideways for a larger view</p><div id="app"><div id="scenes"></div><div id="cap" aria-live="polite"></div>
 <div id="start"><button id="big">▶ Play presentation</button></div>
 <div id="ctl"><button id="prev" title="Previous scene (←)">⏮</button><button id="play" title="Play / Pause (Space)">▶</button><button id="next" title="Next scene (→)">⏭</button><button id="rst" title="Restart">↻</button>
 <div id="tl"><div id="fill"></div></div><span id="tm">0:00</span><button id="nar" title="Narration on/off (N)">🔊 Voice</button><button id="cc" title="Captions on/off (C)">CC</button><button id="fs" title="Fullscreen (F)">⛶</button></div></div>
-<script src="js/data.js"></script>
-<script src="js/app.js"></script></body></html>
+<script src="data.js"></script>
+<script src="app.js?v=2"></script></body></html>
