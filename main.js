@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const D = window.PSM, P = D.PROJECT;
 const RUNS = D.RUNS.map(r => ({ n: r[0], w: r[1], h: r[2], c: r[3], mr: r[4], y: r[5], whc: r[6], wv: r[7], col: r[8] }));
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -73,39 +74,49 @@ rigs.design = () => { const g = new THREE.Group(), r = reactor(true), lb = [];
     p.visible = t >= d; p.position.y = (1 - k) * 90; lb[i].show = t >= d + 1.6; }); r.cap.visible = r.cap2.visible = false; r.flame.scale.setScalar(.01); } }; };
 
 
-/* ---------- oil palm plantation surroundings (operation scene) ---------- */
-function frondTex() { const c = document.createElement('canvas'); c.width = 64; c.height = 256; const g = c.getContext('2d');
-  g.strokeStyle = '#3f6a2c'; g.lineWidth = 3; g.beginPath(); g.moveTo(32, 0); g.lineTo(32, 256); g.stroke();
-  for (let y = 6; y < 252; y += 7) { const w = 30 * (1 - Math.abs(y - 110) / 190); g.strokeStyle = y % 14 ? '#4f8236' : '#5e9440'; g.lineWidth = 3;
-    g.beginPath(); g.moveTo(32, y); g.lineTo(32 - w, y + 16); g.moveTo(32, y); g.lineTo(32 + w, y + 16); g.stroke(); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
-const FROND = frondTex();
-function frondGeo(len, droop) { const n = 12, pos = [], uv = [], idx = [];
-  for (let i = 0; i <= n; i++) { const u = i / n, x = u * len, y = Math.sin(u * Math.PI * .55) * len * .22 - droop * u * u * len, w = len * .2 * Math.sin(Math.PI * Math.min(1, u * 1.15 + .05));
-    pos.push(x, y, -w, x, y, w); uv.push(0, u, 1, u); if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+/* ---------- shaded oil palm plantation (operation scene). Units are cm: the drum is 88 cm tall, so trunks stand 1.7 to 2.4 m with fronds of about 2 m ---------- */
+function frondTex() { const c = document.createElement('canvas'); c.width = 128; c.height = 512; const g = c.getContext('2d'); g.lineCap = 'round';
+  const cols = ['#4c7a33', '#5b8c3c', '#3f6b2b', '#6a9a45'];
+  for (let y = 14; y < 480; y += 7) { const w = 62 * Math.pow(Math.sin(Math.PI * Math.min(1, .1 + y / 540)), .6); g.lineWidth = 4.6;
+    for (const d of [-1, 1]) { g.strokeStyle = cols[Math.floor(rnd() * 4)]; g.beginPath(); g.moveTo(64, y); g.quadraticCurveTo(64 + d * w * .55, y + 8, 64 + d * w, y + 26 + rnd() * 8); g.stroke(); } }
+  g.strokeStyle = '#8a9a4e'; g.lineWidth = 7; g.beginPath(); g.moveTo(64, 0); g.lineTo(64, 500); g.stroke();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; return t; }
+function frondGeo(len, rise, droop) { const n = 14, pos = [], uv = [], idx = [];
+  for (let i = 0; i <= n; i++) { const u = i / n, x = u * len * (1 - .18 * u), y = rise * len * Math.sin(u * 1.7) - droop * len * u * u, w = len * .17, sag = len * .07;
+    pos.push(x, y - sag, -w, x, y, 0, x, y - sag, w); uv.push(0, u, .5, u, 1, u);
+    if (i) { const a = (i - 1) * 3; for (const k of [0, 1]) idx.push(a + k, a + k + 1, a + k + 3, a + k + 1, a + k + 4, a + k + 3); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g; }
-function palmTree(h, s = 1) { const p = new THREE.Group(), trunkM = mt(0x6b5a43, 0, .95), lean = (rnd() - .5) * .12;
-  const tr = M(new THREE.CylinderGeometry(3.2 * s, 4.6 * s, h, 9), trunkM, 0, h / 2, 0); p.add(tr);
-  for (let y = 6; y < h - 4; y += 7 * s) { const k = M(new THREE.CylinderGeometry(4.4 * s, 4.4 * s, 2.2 * s, 7), mt(0x5a4a36, 0, 1), 0, y, 0); k.rotation.y = rnd() * 3; p.add(k); }
-  const fm = new THREE.MeshStandardMaterial({ map: FROND, side: THREE.DoubleSide, alphaTest: .5, transparent: false, roughness: .9, color: 0xffffff });
-  const crown = new THREE.Group(); crown.position.y = h;
-  for (let i = 0; i < 20; i++) { const f = new THREE.Mesh(frondGeo((62 + rnd() * 14) * s, .35 + rnd() * .35), fm); f.rotation.y = i / 20 * Math.PI * 2 + rnd() * .2; f.rotation.z = (rnd() - .3) * .5; crown.add(f); }
-  crown.add(M(new THREE.SphereGeometry(4.5 * s, 8, 6), mt(0x4a3d2c, 0, 1)));
-  p.add(crown); p.rotation.z = lean; p.rotation.x = (rnd() - .5) * .1; return p; }
+function palmKind(h) { const wood = [], leaf = [];
+  wood.push(new THREE.CylinderGeometry(15, 21, h, 12).translate(0, h / 2, 0));
+  for (let y = 8, r = 0; y < h; y += 11, r++) for (let k = 0; k < 9; k++) { const a = (k + (r % 2) * .5) / 9 * 6.283, rr = 19 - 4 * y / h; /* old frond bases */
+    wood.push(new THREE.BoxGeometry(8, 13, 9).rotateZ(-.45).translate(rr, 0, 0).rotateY(a).translate(0, y, 0)); }
+  wood.push(new THREE.SphereGeometry(24, 10, 8).translate(0, h, 0));
+  for (let i = 0; i < 34; i++) { const t = i / 34, f = frondGeo(175 + rnd() * 45, .62 - .55 * t + rnd() * .08, .35 + .4 * t);
+    leaf.push(f.translate(8, 0, 0).rotateY(i * 2.39996 + rnd() * .2).translate(0, h + 12 - 14 * t, 0)); }
+  return [mergeGeometries(wood.map(w => w.toNonIndexed())), mergeGeometries(leaf)]; }
+function shadeTex() { const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d'); g.fillStyle = '#4b4a2c'; g.fillRect(0, 0, 1024, 1024);
+  for (let i = 0; i < 5200; i++) { g.fillStyle = ['#3b4424', '#5a5232', '#45502a', '#6a5b38', '#33391f'][i % 5]; g.globalAlpha = .35; const x = rnd() * 1024, y = rnd() * 1024; g.beginPath(); g.ellipse(x, y, 2 + rnd() * 12, 1 + rnd() * 4, rnd() * 3, 0, 7); g.fill(); }
+  g.filter = 'blur(3px)'; /* sun flecks coming through the canopy */
+  for (let i = 0; i < 260; i++) { g.fillStyle = '#d9c98a'; g.globalAlpha = .1 + rnd() * .22; g.beginPath(); g.ellipse(rnd() * 1024, rnd() * 1024, 3 + rnd() * 15, 2 + rnd() * 7, rnd() * 3, 0, 7); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, 4); t.anisotropy = 4; return t; }
 function plantation() { const g = new THREE.Group();
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(560, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false,
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(930, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false,
     vertexShader: 'varying float vy; void main(){ vy = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: 'varying float vy; void main(){ vec3 a = vec3(.93,.95,.86), b = vec3(.55,.76,.9); gl_FragColor = vec4(mix(a, b, clamp(vy*1.6,0.,1.)), 1.); }' }));
-  g.add(sky);
-  const ground = M(new THREE.CircleGeometry(540, 64).rotateX(-Math.PI / 2), mt(0x8f7a55, 0, 1), 0, -.2, 0); g.add(ground);
-  const grass = M(new THREE.RingGeometry(70, 540, 64).rotateX(-Math.PI / 2), mt(0x6f8a44, 0, 1), 0, -.1, 0); g.add(grass);
-  const lit = [0x7a6a45, 0x9a8455, 0x5f7a3a]; for (let i = 0; i < 70; i++) { const a = rnd() * 6.28, r = 50 + rnd() * 160;
-    const b = Bx(2.2, .8, 18 + rnd() * 16, mt(lit[i % 3], 0, 1), Math.cos(a) * r, .4, Math.sin(a) * r); b.rotation.y = rnd() * 3; g.add(b); }
-  /* planted rows of palms, keeping the view in front of the camera clear */
-  for (let row = -5; row <= 5; row++) for (let col = -5; col <= 5; col++) {
-    const x = col * 95 + (row % 2 ? 47 : 0) + (rnd() - .5) * 12, z = row * 85 + (rnd() - .5) * 10, d = Math.hypot(x, z);
-    if (d < 110 || d > 480) continue; if (z > 40 && x > -60 && x < 230) continue;
-    const t = palmTree(62 + rnd() * 26, 1 + rnd() * .15); t.position.set(x, 0, z); t.rotation.y = rnd() * 6.28; g.add(t); }
+    fragmentShader: 'varying float vy; void main(){ vec3 a = vec3(.30,.37,.27), b = vec3(.50,.58,.50); gl_FragColor = vec4(mix(a, b, smoothstep(0.,.4,vy)), 1.); }' })));
+  g.add(M(new THREE.CircleGeometry(920, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: shadeTex(), roughness: 1 }), 0, -.2, 0));
+  /* cut fronds lying on the ground between the rows */
+  const leafM = new THREE.MeshStandardMaterial({ map: frondTex(), side: THREE.DoubleSide, alphaTest: .45, roughness: .9 }), dryM = leafM.clone(); dryM.color.set(0xc79a62);
+  const o = new THREE.Object3D(), lie = new THREE.InstancedMesh(frondGeo(120, .06, .05), dryM, 46);
+  for (let i = 0; i < 46; i++) { const a = rnd() * 6.28, r = 215 + rnd() * 330; o.position.set(Math.cos(a) * r, 9, Math.sin(a) * r); o.rotation.set(0, rnd() * 6.28, 0); o.scale.setScalar(.8 + rnd() * .6); o.updateMatrix(); lie.setMatrixAt(i, o.matrix); }
+  g.add(lie);
+  /* staggered planting rows, with the camera side left open */
+  const spots = []; for (let row = -5; row <= 5; row++) for (let col = -4; col <= 4; col++) {
+    const x = col * 215 + (row % 2 ? 107 : 0) + (rnd() - .5) * 26 - 40, z = row * 180 + (rnd() - .5) * 26 - 30, d = Math.hypot(x, z), da = Math.atan2(x, z) - .455;
+    if (d < 185 || d > 860 || (Math.abs(da) < .95 && d < 620)) continue; spots.push([x, z]); }
+  const woodM = mt(0x5d4c38, 0, 1); woodM.flatShading = true;
+  [170, 205, 240].forEach((h, k) => { const [w, l] = palmKind(h), mine = spots.filter((_, i) => i % 3 === k), a = new THREE.InstancedMesh(w, woodM, mine.length), b = new THREE.InstancedMesh(l, leafM, mine.length);
+    mine.forEach(([x, z], i) => { o.position.set(x, 0, z); o.rotation.set((rnd() - .5) * .07, rnd() * 6.28, (rnd() - .5) * .07); o.scale.setScalar(.94 + rnd() * .16); o.updateMatrix(); a.setMatrixAt(i, o.matrix); b.setMatrixAt(i, o.matrix); });
+    a.frustumCulled = b.frustumCulled = false; g.add(a, b); });
   return g; }
 
 const STG = [
@@ -136,7 +147,7 @@ rigs.process = () => { const g = new THREE.Group(), r = reactor(true), sm = smok
   const cylG = G(Cy(4, 26, mt(0xcfe6f2, .1, .1, { transparent: true, opacity: .25 }), 0, 13, 0), Cy(3.4, 1, mt(0xb87a2c, 0, .3), 0, 1, 0)); cylG.position.set(62, 0, 24); g.add(cylG);
   const dm = new THREE.SphereGeometry(1.1, 8, 8); for (let i = 0; i < 10; i++) { const a = M(dm, new THREE.MeshBasicMaterial({ color: 0xdddddd })), b = M(dm, new THREE.MeshBasicMaterial({ color: 0xff8a2b })); gd.push(a); rd.push(b); g.add(a, b); }
   const bc = new THREE.Color(0x7d8f3a), cc = new THREE.Color(0x1d1d1d), v3 = new THREE.Vector3();
-  return { g, cam: [[115, 88, 215], [0, 48, 0]], orbit: .3, stages: true, up(t, dt) {
+  return { g, cam: [[118, 82, 242], [0, 60, 0]], orbit: .3, stages: true, up(t, dt) {
     const T = t / SL, s = Math.min(10, Math.floor(T)), tl = T - s, E = ez(tl);
     const lift = s < 3 ? 42 : s == 3 ? 42 * (1 - E) : s < 9 ? 0 : s == 9 ? 42 * Math.min(1, tl * 3) : 42; r.P.cover.position.y = lift;
     r.lat.forEach(l => l.visible = s >= 3 && s < 9); r.cap.visible = s >= 7 && s <= 8; r.cap2.visible = s >= 7;
@@ -201,7 +212,7 @@ const factors = i => head(i, 'Effect of factors and ANOVA', 'Minitab · 95% conf
 <p class="p" data-at="5">Production time ranks first for mass reduction, yield, wood vinegar and colour rating. Frond condition ranks first for WHC.</p></div></div>
 <div class="col"><div class="panel" style="flex:1"><h3>ANOVA contribution (%)</h3><div class="lg">${['A · Feedstock weight', 'B · Production time', 'C · Frond condition', 'Pooled error'].map((n, j) => `<span style="--c:${CC[j]}">${n}</span>`).join('')}</div>
 ${D.ANOVA.map((a, j) => `<div class="cb"><em>${a[0]}</em><div>${a[1].map((v, k) => `<i style="background:${CC[k]}" data-w="${v}"></i>`).join('')}</div></div>`).join('')}<p class="p" data-at="9">Time contributes <b>67.39%</b> to colour rating (P = 0.042, the only effect significant at 95%) and <b>38.05%</b> to mass reduction. Condition contributes <b>56.67%</b> to WHC (P = 0.064).</p></div></div></div>`;
-const fig = (src, cap, tag, vid) => `<div class="fig">${vid ? `<video src="media/${src}.mp4" poster="media/${src}.jpg" muted playsinline loop preload="auto"></video>` : `<img src="media/${src}.jpg" alt="${cap}">`}${tag ? `<span class="tag">${tag}</span>` : ''}<figcaption>${cap}</figcaption></div>`;
+const fig = (src, cap, tag, vid) => `<div class="fig">${vid ? `<video src="${src}.mp4" poster="${src}.jpg" muted playsinline loop preload="auto"></video>` : `<img src="${src}.jpg" alt="${cap}">`}${tag ? `<span class="tag">${tag}</span>` : ''}<figcaption>${cap}</figcaption></div>`;
 const field = i => head(i, 'Field operation: actual footage', 'Prototype running in the oil palm plantation') + `<div class="grid eq"><div class="col"><div class="panel rig"><h3>Flame at the chimney <span class="st">video</span></h3>${fig('field_flame', 'Flame rising from the chimney during the run', '', 1)}</div></div>
 <div class="col"><div class="panel rig"><h3>Cover and chimney, top view <span class="st">video</span></h3>${fig('field_top', 'Red glow inside the flue, seen from above', '', 1)}</div>
 <div class="panel"><h3 class="y">What you can see</h3>${row(2, 'Flame and exhaust leave through the chimney on the cover')}${row(4, 'The cover stays closed while heat shows inside the flue')}</div></div></div>`;
@@ -221,37 +232,21 @@ const S = [{ h: intro, dur: 22, rig: 'hero', a: 1 }, { h: design, dur: 28, rig: 
 NS = S.length;
 
 
-/* ---------- narration: first-person voice-over + live captions, [scene-relative second, line] ---------- */
-const NAR = [
-  [[0.5, "Hi, I'm Saiful. This is my final year project at UTHM."], [6, 'Every year, Malaysian plantations leave huge amounts of oil palm fronds to rot or burn in the open.'], [14, 'So I built a low-cost drum reactor that turns these fronds into biochar and wood vinegar.']],
-  [[0.5, 'The reactor starts from a standard two hundred litre mild steel drum.'], [6, 'A twenty-five millimetre ceramic fiber blanket, covered with galvanised steel, keeps the heat inside.'], [13, 'Air enters through the inlet box, and smoke leaves through a square chimney on the cover.'], [20, 'A side column collects wood vinegar, and the whole reactor cost just three hundred and forty-two ringgit.']],
-  [[0.5, "Now let's run it at the plantation in Parit Raja."], [5, 'The fronds are cut, weighed and checked for moisture, then loaded around the central flue.'], [13, 'The cover is clamped shut, and the fire is lit through the air inlet.'], [21.5, 'Thick grey smoke means water is leaving the fronds.'], [26, 'As pyrolysis settles, the gas cools in the column and drips out as wood vinegar, while unburnt gas returns to feed the fire.'], [37, 'At the set time, every opening is sealed and the drum cools for at least fifteen minutes.'], [44.5, 'Then the biochar and the wood vinegar are collected and weighed.']],
-  [[0.5, 'This is the real reactor running in the field.'], [5, 'Heat glows inside the flue while the cover stays closed and the chimney carries the smoke away.']],
-  [[0.5, 'Before the run, the fronds are green and fibrous.'], [5, 'After the run, they turn black but keep their original shape.']],
-  [[0.5, 'No pump and no electricity. The air-cooled column alone collected up to ninety-five millilitres of wood vinegar.']],
-  [[0.5, 'Nine field runs followed a Taguchi L9 design: three weights, three times and three frond conditions.'], [8.5, 'Now watch water holding capacity. The best value, forty-two point five percent, came from dried fronds.'], [15.5, 'Wood vinegar only appeared in the longer runs, peaking at ninety-five millilitres.'], [22, 'And the six-hour runs gave the darkest, most complete biochar.'], [28, 'So a high yield does not always mean better biochar.']],
-  [[0.5, 'Which factor matters most? Production time.'], [4.5, 'It controls mass reduction, wood vinegar and colour, and its effect on colour is statistically significant.'], [13, 'For biochar quality though, frond condition matters most.']],
-  [[0.5, 'Under the microscope, dried fronds keep a fine honeycomb of pores that holds water.'], [8, 'Fresh fronds burst into large cavities as steam escapes, so they hold less.']],
-  [[0.5, 'For soil biochar, use four kilograms of dried fronds for four hours.'], [6.5, 'For wood vinegar, use six kilograms of moderate fronds for six hours.'], [12, 'A simple, low-cost way for small farmers to turn waste into value.'], [18, 'Thank you for watching.']]];
-const SY = window.speechSynthesis; let voice = null, narOn = true, ccOn = true, narKey = '', wasPlaying = false;
-function pickVoice() { const v = SY ? SY.getVoices().filter(x => /^en/i.test(x.lang)) : []; if (!v.length) return;
-  const pref = [/natural/i, /online/i, /google uk english male/i, /google us english/i, /en-gb/i];
-  for (const p of pref) { const f = v.find(x => p.test(x.name) || p.test(x.lang)); if (f) { voice = f; return; } } voice = v[0]; }
-if (SY) { pickVoice(); SY.onvoiceschanged = pickVoice; }
-function say(text) { if (!SY || !narOn) return; SY.cancel(); const u = new SpeechSynthesisUtterance(text); if (voice) u.voice = voice; u.lang = voice ? voice.lang : 'en-GB'; u.rate = 1; u.pitch = 1; SY.speak(u); }
-function narrate(i, t, playing) { const cues = NAR[i] || []; let k = -1; cues.forEach((c, j) => { if (t >= c[0]) k = j; });
-  const cap = $('#cap'), key = i + ':' + k;
-  if (key !== narKey) { narKey = key; if (SY) SY.cancel(); if (k >= 0 && playing && t - cues[k][0] < 1.2) say(cues[k][1]); }
-  if (playing !== wasPlaying) { wasPlaying = playing; if (!playing && SY) SY.cancel(); }
-  const live = k >= 0 && t - cues[k][0] < cues[k][1].split(' ').length / 2.3 + 1.6;
-  cap.textContent = live ? cues[k][1] : ''; cap.classList.toggle('on', ccOn && live); }
+/* ---------- background music: follows the timeline, so pausing or changing scene moves the music too ---------- */
+const bg = new Audio(); bg.preload = 'auto'; /* loaded whole so it can jump to any scene; opened straight from disk it falls back to the file */
+fetch('music.mp3').then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => { bg.src = URL.createObjectURL(b); }).catch(() => { bg.src = 'music.mp3'; }); let musicOn = true; const VOL = .55;
+function music(t, total, playing) {
+  bg.volume = VOL * cl(Math.min(t / 1.5, (total - t) / 4), 0, 1);
+  const go = playing && musicOn && bg.src && !(bg.duration && t >= bg.duration);
+  if (go) { if (bg.readyState && Math.abs(bg.currentTime - t) > .6) bg.currentTime = t; if (bg.paused) bg.play().catch(() => {}); } else if (!bg.paused) bg.pause(); }
 
 /* ---------- engine ---------- */
 const sc = $('#scenes'), renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }), scn = new THREE.Scene(), cam = new THREE.PerspectiveCamera(34, 1.5, .1, 1200);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 const sun = new THREE.DirectionalLight(0xffffff, 2); sun.position.set(60, 120, 80);
 const grid = new THREE.GridHelper(400, 40, 0x3a4a3c, 0x232d25);
-scn.add(new THREE.HemisphereLight(0xd6e6ff, 0x2a241c, 1.3), sun, grid);
+const hemi = new THREE.HemisphereLight(0xd6e6ff, 0x2a241c, 1.3), shadeFog = new THREE.Fog(0x4c5e45, 320, 1050);
+scn.add(hemi, sun, grid);
 S.forEach((s, i) => { const d = document.createElement('div'); d.className = 'scene'; d.innerHTML = s.h(i); sc.appendChild(d); s.el = d;
   if (s.rig) { s.rg = rigs[s.rig](s.a); s.rg.g.visible = false; scn.add(s.rg.g); } });
 const total = S.reduce((a, s) => a + s.dur, 0), start = i => S.slice(0, i).reduce((a, s) => a + s.dur, 0);
@@ -259,7 +254,7 @@ S.forEach((s, i) => { const x = document.createElement('i'); x.style.cssText = `
 let time = 0, playing = false, cur = -1, last = performance.now(), stg = -1;
 function fit() { const cv = $('.cv', S[cur]?.el || document); if (!cv) return; const w = cv.clientWidth, h = cv.clientHeight; if (w && h) { renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); } }
 new ResizeObserver(fit).observe($('#app'));
-function activate(i) { cur = i; stg = -1; grid.visible = S[i].rig !== 'process'; S.forEach((q, j) => { if (j !== i) $$('video', q.el).forEach(v => v.pause()); }); S.forEach((q, j) => { q.el.classList.toggle('on', j === i); if (q.rg) q.rg.g.visible = j === i; });
+function activate(i) { cur = i; stg = -1; const shade = S[i].rig === 'process'; grid.visible = !shade; scn.fog = shade ? shadeFog : null; sun.intensity = shade ? 1.15 : 2; hemi.intensity = shade ? 1.05 : 1.3; hemi.color.set(shade ? 0xcfe0c0 : 0xd6e6ff); S.forEach((q, j) => { if (j !== i) $$('video', q.el).forEach(v => v.pause()); }); S.forEach((q, j) => { q.el.classList.toggle('on', j === i); if (q.rg) q.rg.g.visible = j === i; });
   const s = S[i]; if (s.rg) { const cv = $('.cv', s.el); cv.appendChild(renderer.domElement); (s.rg.lb || []).forEach(l => cv.appendChild(l.el)); fit(); } }
 const v3 = new THREE.Vector3();
 function frame(now) {
@@ -267,7 +262,7 @@ function frame(now) {
   if (playing) { time += dt; if (time >= total) { time = total - .01; playing = false; ui(); } }
   let i = 0, a = 0; while (i < S.length - 1 && time >= a + S[i].dur) { a += S[i].dur; i++; }
   const s = S[i], t = time - a; if (i !== cur) activate(i);
-  narrate(i, t, playing);
+  music(time, total, playing);
   $$('[data-at]', s.el).forEach(n => n.classList.toggle('on', t >= +n.dataset.at));
   $$('.cb i', s.el).forEach((n, j) => n.style.width = (+n.dataset.w * ez(seg(t, 3 + Math.floor(j / 4) * .8, 6 + Math.floor(j / 4) * .8))).toFixed(1) + '%');
   $$('video', s.el).forEach(v => { v.muted = true; const d = v.duration; if (!d || !isFinite(d)) return; const tg = t % d, df = Math.abs(v.currentTime - tg);
@@ -297,9 +292,8 @@ $('#rst').onclick = () => { seek(0); playing = true; $('#start').classList.add('
 $('#next').onclick = () => seek(start(Math.min(S.length - 1, cs() + 1)));
 $('#prev').onclick = () => { const i = cs(); seek(start(time - start(i) > 2 ? i : Math.max(0, i - 1))); };
 $('#tl').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); seek((e.clientX - r.left) / r.width * total); };
-$('#nar').onclick = () => { narOn = !narOn; $('#nar').classList.toggle('off', !narOn); if (!narOn && SY) SY.cancel(); };
-$('#cc').onclick = () => { ccOn = !ccOn; $('#cc').classList.toggle('off', !ccOn); };
+$('#mus').onclick = () => { musicOn = !musicOn; $('#mus').classList.toggle('off', !musicOn); };
 $('#fs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : $('#app').requestFullscreen();
-addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); play(); } else if (e.key === 'ArrowRight') $('#next').click(); else if (e.key === 'ArrowLeft') $('#prev').click(); else if (e.key === 'n') $('#nar').click(); else if (e.key === 'c') $('#cc').click(); else if (e.key === 'f' || e.key === 'F') $('#fs').click(); });
+addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); play(); } else if (e.key === 'ArrowRight') $('#next').click(); else if (e.key === 'ArrowLeft') $('#prev').click(); else if (e.key === 'm' || e.key === 'M') $('#mus').click(); else if (e.key === 'f' || e.key === 'F') $('#fs').click(); });
 window.psm = { seek, play, start, get time() { return time; } };
 requestAnimationFrame(frame);
