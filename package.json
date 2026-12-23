@@ -1,0 +1,1 @@
+{"name":"psm-drum-reactor-3d","private":true,"scripts":{"build":"esbuild src/main.js --bundle --minify --format=iife --outfile=js/app.js"},"dependencies":{"three":"0.170.0"},"devDependencies":{"esbuild":"*"}}
